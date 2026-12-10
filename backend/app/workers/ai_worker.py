@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.cv_classifier import fuse_cv_into_triage
 from app.ai.registry import run_ai_pipeline
 from app.modules.ai.models import AIPrediction
 from app.modules.audit.service import record_audit_log
@@ -24,6 +25,7 @@ from app.modules.incidents.models import (
     IncidentSeverity,
     ReportProcessingState,
 )
+from app.modules.media.models import Media
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +102,24 @@ def process_report_ai_job(
         report.predicted_severity = pred_sev
         report.processing_state = ReportProcessingState.DONE
 
-        # 7. Update parent incident if linked
+        # 7. Fuse any analyzed CV attachments on this report (T-052)
+        cv_media = db.scalar(
+            select(Media)
+            .where(Media.report_id == report.id, Media.cv_score.is_not(None))
+            .order_by(Media.cv_score.desc())
+        )
+        if cv_media and cv_media.cv_label and cv_media.cv_score is not None:
+            fused = fuse_cv_into_triage(
+                current_severity=pred_sev.value,
+                current_priority_score=None,
+                cv_label=cv_media.cv_label,
+                cv_score=cv_media.cv_score,
+            )
+            pred_sev = IncidentSeverity(str(fused["fused_severity"]))
+            report.predicted_severity = pred_sev
+            raw_output["cv_fusion"] = fused
+
+        # 8. Update parent incident if linked
         if report.incident_id:
             incident = db.scalar(select(Incident).where(Incident.id == report.incident_id))
             if incident:

@@ -34,3 +34,14 @@ class MediaResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class CVAnalysisResponse(BaseModel):
+    media_id: uuid.UUID | None = None
+    label: str
+    damage_score: float
+    confidence: float
+    model_name: str
+    model_version: str
+    class_probabilities: dict[str, float]
+    fusion: dict[str, object] | None = None
