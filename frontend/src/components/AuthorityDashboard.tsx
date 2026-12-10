@@ -108,6 +108,18 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   const [situationSummary, setSituationSummary] = useState<SituationSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
+  // Natural Language Filter (T-053) & Global Situation Now (T-054)
+  const [isRunningNL, setIsRunningNL] = useState(false);
+  const [nlParsedInfo, setNlParsedInfo] = useState<string | null>(null);
+  const [isLoadingBriefing, setIsLoadingBriefing] = useState(false);
+  const [globalBriefing, setGlobalBriefing] = useState<{
+    summary: string;
+    key_risks: string[];
+    recommended_actions: string[];
+    active_count: number;
+    people_affected: number;
+  } | null>(null);
+
   // Predictions state for human-in-the-loop overrides
   const [predictions, setPredictions] = useState<Record<string, AIPrediction>>(MOCK_PREDICTIONS);
 
@@ -315,6 +327,81 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
     }
   };
 
+  // Natural Language Query Filter (T-053)
+  const handleRunNLQuery = async () => {
+    if (!searchQuery.trim()) return;
+    setIsRunningNL(true);
+    setNlParsedInfo(null);
+
+    try {
+      const res = await api.nlQueryIncidents(searchQuery.trim());
+      const pf = res.parsed_filter;
+      setCategoryFilter(pf.category || "all");
+      setSeverityFilter(pf.severity || "all");
+      setStatusFilter(pf.status || "all");
+      setSearchQuery(pf.location_keyword || "");
+      setNlParsedInfo(
+        `AI parsed (${pf.parser_mode}): category=${pf.category || "any"}, severity=${pf.severity || "any"}, location=${pf.location_keyword || "any"}`
+      );
+    } catch {
+      // Offline client fallback parsing
+      const q = searchQuery.toLowerCase();
+      const cats = ["flood", "fire", "medical", "rescue", "infrastructure"];
+      const matchedCat = cats.find((c) => q.includes(c)) || "all";
+      const matchedSev = q.includes("critical")
+        ? "CRITICAL"
+        : q.includes("high")
+        ? "HIGH"
+        : q.includes("medium")
+        ? "MEDIUM"
+        : q.includes("low")
+        ? "LOW"
+        : "all";
+      const locHints = ["yamuna", "usmanpur", "mayapuri", "aiims", "rohini", "chandni chowk"];
+      const matchedLoc = locHints.find((l) => q.includes(l)) || "";
+
+      setCategoryFilter(matchedCat);
+      setSeverityFilter(matchedSev);
+      if (matchedLoc) setSearchQuery(matchedLoc);
+      setNlParsedInfo(
+        `AI parsed (local fallback): category=${matchedCat}, severity=${matchedSev}, location=${matchedLoc || "any"}`
+      );
+    } finally {
+      setIsRunningNL(false);
+    }
+  };
+
+  // Global Situation Now Briefing (T-054)
+  const handleLoadSituationNow = async () => {
+    setIsLoadingBriefing(true);
+    try {
+      const res = await api.getSituationNow();
+      setGlobalBriefing({
+        summary: res.briefing.summary,
+        key_risks: res.briefing.key_risks,
+        recommended_actions: res.briefing.recommended_actions,
+        active_count: res.stats.active,
+        people_affected: res.stats.people_affected,
+      });
+    } catch {
+      const activeList = incidents.filter((i) => i.status !== "resolved" && i.status !== "rejected");
+      const totalPeople = activeList.reduce((sum, i) => sum + (i.people_affected || 0), 0);
+      const top = activeList[0];
+      setGlobalBriefing({
+        summary: `${activeList.length} active emergencies across monitored zones impacting ~${totalPeople} people. Highest priority: ${top ? top.title : "None"}.`,
+        key_risks: activeList.slice(0, 3).map((i) => `[${i.severity}] ${i.title}`),
+        recommended_actions: [
+          "Prioritize CRITICAL deployments via Hungarian matcher in Resource Fleet",
+          "Broadcast safety alerts to affected zones via Emergency Broadcast",
+        ],
+        active_count: activeList.length,
+        people_affected: totalPeople,
+      });
+    } finally {
+      setIsLoadingBriefing(false);
+    }
+  };
+
   // Trigger Broadcast Emergency Alert (T-056)
   const handleSendBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -464,16 +551,34 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
           flexWrap: "wrap",
         }}
       >
-        <div style={{ position: "relative", flex: "1 1 240px" }}>
-          <Search size={16} color="var(--text-muted)" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }} />
-          <input
-            type="text"
-            className="input-field"
-            placeholder="Search by keywords, landmarks, or title..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: "36px" }}
-          />
+        <div style={{ position: "relative", flex: "1 1 260px", display: "flex", gap: "6px" }}>
+          <div style={{ position: "relative", flex: 1 }}>
+            <Search size={16} color="var(--text-muted)" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }} />
+            <input
+              type="text"
+              className="input-field"
+              placeholder='Search or ask AI (e.g. "critical flood near yamuna")...'
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchQuery.trim().split(" ").length >= 2) {
+                  handleRunNLQuery();
+                }
+              }}
+              style={{ paddingLeft: "36px" }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleRunNLQuery}
+            disabled={isRunningNL || !searchQuery.trim()}
+            className="btn-secondary"
+            style={{ padding: "8px 12px", fontSize: "0.82rem", whiteSpace: "nowrap", borderColor: "rgba(192, 132, 252, 0.4)", color: "#d8b4fe" }}
+            title="Parse Natural Language Query (T-053)"
+          >
+            <Sparkles size={14} />
+            {isRunningNL ? "Parsing..." : "AI Filter"}
+          </button>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -550,6 +655,18 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
 
           <button
             type="button"
+            onClick={handleLoadSituationNow}
+            disabled={isLoadingBriefing}
+            className="btn-secondary"
+            style={{ padding: "8px 12px", fontSize: "0.85rem", borderColor: "rgba(56, 189, 248, 0.4)", color: "#7dd3fc" }}
+            title="On-Demand Global Situation Summary (T-054)"
+          >
+            <Bot size={15} />
+            {isLoadingBriefing ? "Briefing..." : "Situation Now"}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowBroadcastForm((v) => !v)}
             className="btn-primary"
             style={{
@@ -565,6 +682,53 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
           </button>
         </div>
       </div>
+
+      {nlParsedInfo && (
+        <div style={{ padding: "8px 14px", background: "rgba(192, 132, 252, 0.14)", border: "1px solid rgba(192, 132, 252, 0.3)", borderRadius: "8px", color: "#e9d5ff", fontSize: "0.8rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span>{nlParsedInfo}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setNlParsedInfo(null);
+              setCategoryFilter("all");
+              setSeverityFilter("all");
+              setStatusFilter("all");
+              setSearchQuery("");
+            }}
+            style={{ background: "transparent", border: "none", color: "#e9d5ff", cursor: "pointer", fontSize: "0.78rem", textDecoration: "underline" }}
+          >
+            Reset
+          </button>
+        </div>
+      )}
+
+      {globalBriefing && (
+        <div className="glass-panel" style={{ padding: "16px 20px", border: "1px solid rgba(56, 189, 248, 0.35)", background: "rgba(15, 23, 42, 0.78)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+            <span style={{ fontSize: "0.92rem", fontWeight: 700, color: "#fff", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Bot size={16} color="var(--accent-cyan)" /> Global Situation Briefing (T-054) — {globalBriefing.active_count} Active / {globalBriefing.people_affected} Victims
+            </span>
+            <button type="button" onClick={() => setGlobalBriefing(null)} className="btn-secondary" style={{ padding: "3px 8px", fontSize: "0.75rem" }}>
+              Close
+            </button>
+          </div>
+          <p style={{ fontSize: "0.85rem", color: "#e2e8f0", marginBottom: "10px" }}>{globalBriefing.summary}</p>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", fontSize: "0.8rem" }}>
+            <div>
+              <strong style={{ color: "var(--sev-high)", fontSize: "0.74rem", textTransform: "uppercase" }}>Key Risks</strong>
+              <ul style={{ margin: "4px 0 0 18px", color: "var(--text-secondary)" }}>
+                {globalBriefing.key_risks.map((r, i) => <li key={i}>{r}</li>)}
+              </ul>
+            </div>
+            <div>
+              <strong style={{ color: "var(--accent-cyan)", fontSize: "0.74rem", textTransform: "uppercase" }}>Immediate Actions</strong>
+              <ul style={{ margin: "4px 0 0 18px", color: "var(--text-secondary)" }}>
+                {globalBriefing.recommended_actions.map((a, i) => <li key={i}>{a}</li>)}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {broadcastNotice && (
         <div style={{ padding: "10px 14px", background: "rgba(16, 185, 129, 0.16)", border: "1px solid rgba(16, 185, 129, 0.35)", borderRadius: "8px", color: "#6ee7b7", fontSize: "0.82rem" }}>

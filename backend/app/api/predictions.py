@@ -3,29 +3,35 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
-from typing import Annotated
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.ai.nl_query import NaturalLanguageFilter, parse_nl_query
 from app.ai.summarizer import SituationSummary, summarize_cluster
 from app.api.deps import get_db
-from app.core.rbac import require_roles
+from app.core.rbac import require_responder, require_roles
 from app.modules.ai.models import AIPrediction
 from app.modules.ai.schemas import (
     AIPredictionResponse,
     PredictionOverrideRequest,
     SituationSummaryResponse,
 )
+from app.modules.analytics.service import compute_analytics_overview
 from app.modules.audit.service import record_audit_log
 from app.modules.incidents.models import (
+    ACTIVE_INCIDENT_STATUSES,
     Incident,
     IncidentCategory,
     IncidentReport,
     IncidentSeverity,
 )
+from app.modules.incidents.schemas import IncidentSummaryResponse
+from app.modules.incidents.service import extract_coordinates
 from app.modules.users.models import User, UserRole
 
 router = APIRouter(prefix="/predictions", tags=["ai-predictions"])
@@ -185,3 +191,134 @@ def summarize_incident_cluster(
 
     summary: SituationSummary = summarize_cluster(report_dicts)
     return SituationSummaryResponse(**summary.model_dump())
+
+
+class NLQueryRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=300)
+
+
+class NLQueryResponse(BaseModel):
+    query: str
+    parsed_filter: NaturalLanguageFilter
+    total: int
+    items: list[IncidentSummaryResponse]
+
+
+@router.post(
+    "/incidents/nl-query",
+    response_model=NLQueryResponse,
+    summary="Natural-language incident filter via validated schema (T-053)",
+)
+def natural_language_query(
+    payload: NLQueryRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: User = Depends(require_responder),
+) -> NLQueryResponse:
+    """Parse natural-language search query into validated ORM filters (no raw SQL)."""
+    parsed = parse_nl_query(payload.query)
+    stmt = select(Incident)
+
+    if parsed.category is not None:
+        stmt = stmt.where(Incident.category == parsed.category)
+    if parsed.severity is not None:
+        stmt = stmt.where(Incident.severity == parsed.severity)
+    if parsed.status is not None:
+        stmt = stmt.where(Incident.status == parsed.status)
+    if parsed.min_priority is not None:
+        stmt = stmt.where(Incident.priority_score >= parsed.min_priority)
+    if parsed.hours_ago is not None:
+        cutoff = datetime.now(UTC) - timedelta(hours=parsed.hours_ago)
+        stmt = stmt.where(Incident.created_at >= cutoff)
+    if parsed.location_keyword:
+        pattern = f"%{parsed.location_keyword}%"
+        stmt = stmt.where(
+            or_(
+                Incident.location_text.ilike(pattern),
+                Incident.title.ilike(pattern),
+                Incident.description.ilike(pattern),
+            )
+        )
+
+    stmt = stmt.order_by(Incident.priority_score.desc(), Incident.created_at.desc()).limit(50)
+    matched = list(db.scalars(stmt).all())
+
+    items: list[IncidentSummaryResponse] = []
+    for inc in matched:
+        lat, lon = extract_coordinates(inc.location)
+        items.append(
+            IncidentSummaryResponse(
+                id=inc.id,
+                title=inc.title,
+                description=inc.description,
+                category=inc.category,
+                severity=inc.severity,
+                status=inc.status,
+                priority_score=inc.priority_score,
+                people_affected=inc.people_affected,
+                location_text=inc.location_text,
+                location_lat=lat,
+                location_lon=lon,
+                report_count=inc.report_count,
+                created_at=inc.created_at,
+                updated_at=inc.updated_at,
+            )
+        )
+
+    return NLQueryResponse(
+        query=payload.query,
+        parsed_filter=parsed,
+        total=len(items),
+        items=items,
+    )
+
+
+@router.get(
+    "/situation-now",
+    summary="On-demand global 'what is happening now' summary grounded in DB stats (T-054)",
+)
+def get_global_situation_now(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: User = Depends(require_responder),
+) -> dict[str, Any]:
+    """Generate a live operational briefing grounded directly in current database metrics."""
+    overview = compute_analytics_overview(db)
+    active = list(
+        db.scalars(
+            select(Incident)
+            .where(Incident.status.in_(ACTIVE_INCIDENT_STATUSES))
+            .order_by(Incident.priority_score.desc(), Incident.created_at.desc())
+            .limit(10)
+        ).all()
+    )
+
+    if active:
+        cluster_inputs = [
+            {
+                "category": inc.category.value if inc.category else "other",
+                "severity": inc.severity.value if inc.severity else "MEDIUM",
+                "raw_text": f"{inc.title} ({inc.location_text or 'area'})",
+                "location_text": inc.location_text,
+                "people_count": inc.people_affected or 0,
+            }
+            for inc in active
+        ]
+        summary = summarize_cluster(cluster_inputs).model_dump()
+    else:
+        summary = SituationSummary(
+            summary="No active emergencies in the queue. All monitored zones are currently stable.",
+            key_risks=[],
+            recommended_actions=["Maintain routine fleet readiness and telemetry monitoring."],
+            total_reports=0,
+            estimated_people_affected=0,
+            primary_category="other",
+            severity="LOW",
+            is_fallback=True,
+        ).model_dump()
+
+    return {
+        "generated_at": overview["generated_at"],
+        "stats": overview["incidents"],
+        "resources": overview["resources"],
+        "hotspots": overview["hotspots"],
+        "briefing": summary,
+    }

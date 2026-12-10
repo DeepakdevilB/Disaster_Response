@@ -176,6 +176,32 @@ export interface AnalyticsOverview {
   hotspots: AnalyticsHotspot[];
 }
 
+export interface NLQueryResponse {
+  query: string;
+  parsed_filter: {
+    category: string | null;
+    severity: string | null;
+    status: string | null;
+    location_keyword: string | null;
+    hours_ago: number | null;
+    min_priority: number | null;
+    parser_mode: string;
+  };
+  total: number;
+  items: IncidentSummary[];
+}
+
+export interface GlobalSituationResponse {
+  generated_at: string;
+  stats: {
+    total: number;
+    active: number;
+    resolved: number;
+    people_affected: number;
+  };
+  briefing: SituationSummary;
+}
+
 let authToken: string | null = localStorage.getItem("disaster_token");
 
 export function setToken(token: string | null) {
@@ -372,5 +398,17 @@ export const api = {
   // Operational Analytics (T-055)
   async getAnalyticsOverview(): Promise<AnalyticsOverview> {
     return request<AnalyticsOverview>("/analytics/overview");
+  },
+
+  // Natural Language Query & Global Situation Briefing (T-053 & T-054)
+  async nlQueryIncidents(query: string): Promise<NLQueryResponse> {
+    return request<NLQueryResponse>("/predictions/incidents/nl-query", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    });
+  },
+
+  async getSituationNow(): Promise<GlobalSituationResponse> {
+    return request<GlobalSituationResponse>("/predictions/situation-now");
   },
 };
