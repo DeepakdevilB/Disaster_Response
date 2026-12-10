@@ -138,6 +138,44 @@ export interface AssignmentItem {
   resource_name?: string;
 }
 
+export interface AnalyticsHotspot {
+  zone: string;
+  latitude: number | null;
+  longitude: number | null;
+  incident_count: number;
+  people_affected: number;
+  max_severity: string;
+}
+
+export interface AnalyticsOverview {
+  generated_at: string;
+  incidents: {
+    total: number;
+    active: number;
+    resolved: number;
+    total_citizen_reports: number;
+    people_affected: number;
+    dedup_savings_pct: number;
+    by_category: Record<string, number>;
+    by_severity: Record<string, number>;
+  };
+  latency: {
+    avg_dispatch_minutes: number | null;
+    avg_resolution_minutes: number | null;
+    dispatch_samples: number;
+    resolution_samples: number;
+  };
+  resources: {
+    total: number;
+    available: number;
+    assigned: number;
+    offline: number;
+    utilization_pct: number;
+    by_type: Record<string, { total: number; assigned: number; available: number; offline: number }>;
+  };
+  hotspots: AnalyticsHotspot[];
+}
+
 let authToken: string | null = localStorage.getItem("disaster_token");
 
 export function setToken(token: string | null) {
@@ -329,5 +367,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+
+  // Operational Analytics (T-055)
+  async getAnalyticsOverview(): Promise<AnalyticsOverview> {
+    return request<AnalyticsOverview>("/analytics/overview");
   },
 };

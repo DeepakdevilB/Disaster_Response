@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   Brain,
   LayoutDashboard,
   Navigation,
@@ -21,10 +22,11 @@ import { EmergencyMap } from "./components/EmergencyMap";
 import { ModelDiagnostics } from "./components/ModelDiagnostics";
 import { RescuePortal } from "./components/RescuePortal";
 import { ResourcePanel } from "./components/ResourcePanel";
+import { AnalyticsPanel } from "./components/AnalyticsPanel";
 import { MOCK_INCIDENTS, MOCK_RESOURCES } from "./data/mockData";
 import "./App.css";
 
-type ActiveTab = "command" | "citizen" | "resources" | "rescue" | "ai_diagnostics";
+type ActiveTab = "command" | "citizen" | "resources" | "rescue" | "analytics" | "ai_diagnostics";
 type UserRole = "citizen" | "authority" | "rescue" | "admin";
 
 export const App: React.FC = () => {
@@ -395,6 +397,29 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setActiveTab("analytics")}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "8px 16px",
+                borderRadius: "8px",
+                fontSize: "0.85rem",
+                fontWeight: 600,
+                border: "none",
+                cursor: "pointer",
+                background: activeTab === "analytics" ? "rgba(56, 189, 248, 0.2)" : "transparent",
+                color: activeTab === "analytics" ? "#fff" : "var(--text-secondary)",
+                boxShadow: activeTab === "analytics" ? "0 0 10px rgba(56, 189, 248, 0.2)" : "none",
+                transition: "all 0.2s ease",
+              }}
+            >
+              <BarChart3 size={16} color={activeTab === "analytics" ? "#38bdf8" : "currentColor"} />
+              Analytics
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("ai_diagnostics")}
               style={{
                 display: "flex",
@@ -599,6 +624,10 @@ export const App: React.FC = () => {
             resources={resources}
             onRefresh={loadData}
           />
+        )}
+
+        {activeTab === "analytics" && (
+          <AnalyticsPanel incidents={incidents} resources={resources} />
         )}
 
         {activeTab === "ai_diagnostics" && <ModelDiagnostics />}
