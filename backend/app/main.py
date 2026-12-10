@@ -28,6 +28,7 @@ from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.core.rate_limit import RateLimitMiddleware, SlidingWindowLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER, "Idempotency-Key"],
         expose_headers=[REQUEST_ID_HEADER],
+    )
+    app.add_middleware(
+        RateLimitMiddleware,
+        limiter=SlidingWindowLimiter(),
+        enabled=settings.rate_limit_enabled,
     )
     app.add_middleware(RequestContextMiddleware)
 

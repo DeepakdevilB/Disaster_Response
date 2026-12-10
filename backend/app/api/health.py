@@ -12,9 +12,12 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Response, status
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+from app.core.metrics import metrics_registry
+from app.modules.realtime import connection_manager
 from app.services.health import HealthCheck, default_checks, run_checks
 
 router = APIRouter(tags=["health"])
@@ -74,4 +77,19 @@ def readiness(
             name: CheckResultOut(status=r.status, latency_ms=r.latency_ms, error=r.error)
             for name, r in results.items()
         },
+    )
+
+
+@router.get(
+    "/metrics",
+    response_class=PlainTextResponse,
+    summary="Prometheus metrics exposition endpoint (T-061)",
+)
+def prometheus_metrics() -> PlainTextResponse:
+    body = metrics_registry.render_prometheus(
+        active_ws_connections=connection_manager.active_connections_count
+    )
+    return PlainTextResponse(
+        content=body,
+        media_type="text/plain; version=0.0.4; charset=utf-8",
     )

@@ -11,6 +11,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.logging import request_id_ctx
+from app.core.metrics import metrics_registry
 
 REQUEST_ID_HEADER = "X-Request-ID"
 # Accept caller-supplied ids only if they are short and safe, to prevent log injection.
@@ -53,6 +54,12 @@ class RequestContextMiddleware:
             await self.app(scope, receive, send_wrapper)
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            metrics_registry.observe_http_request(
+                method=scope["method"],
+                path=scope["path"],
+                status_code=status_code,
+                duration_ms=duration_ms,
+            )
             access_logger.info(
                 "%s %s %s",
                 scope["method"],
