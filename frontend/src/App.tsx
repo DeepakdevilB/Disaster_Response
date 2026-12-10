@@ -546,6 +546,7 @@ export const App: React.FC = () => {
               onSelectIncident={handleSelectIncident}
               onRefresh={loadData}
               onIncidentUpdated={handleIncidentUpdated}
+              onLocalBroadcast={(alert) => setLiveAlert(alert)}
             />
           </div>
         )}

@@ -19,8 +19,10 @@ import {
   LifeBuoy,
   BarChart2,
   MapPin,
+  Megaphone,
   RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   Sparkles,
   Users,
@@ -44,7 +46,21 @@ interface AuthorityDashboardProps {
   onSelectIncident: (inc: IncidentSummary) => void;
   onRefresh: () => void;
   onIncidentUpdated: (updated: IncidentSummary) => void;
+  onLocalBroadcast?: (alert: {
+    title: string;
+    message: string;
+    severity: string;
+    target_zone?: string | null;
+  }) => void;
 }
+
+const ZONE_KEYWORDS: Record<string, string[]> = {
+  north: ["yamuna", "usmanpur", "civil lines", "kashmere", "rohini", "north"],
+  central: ["aiims", "connaught", "chandni", "ring road", "central", "dhaula kuan"],
+  west: ["mayapuri", "west", "dwarka", "janakpuri", "paschim"],
+  east: ["anand vihar", "noida", "east", "lakshmi nagar", "preet vihar"],
+  south: ["saket", "okhla", "gurugram", "cyber city", "south", "nehru place"],
+};
 
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   flood: Waves,
@@ -61,12 +77,23 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   onSelectIncident,
   onRefresh,
   onIncidentUpdated,
+  onLocalBroadcast,
 }) => {
   // Filters state
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [zoneFilter, setZoneFilter] = useState("all");
+
+  // Broadcast alert composer state (T-056)
+  const [showBroadcastForm, setShowBroadcastForm] = useState(false);
+  const [broadcastTitle, setBroadcastTitle] = useState("");
+  const [broadcastMessage, setBroadcastMessage] = useState("");
+  const [broadcastSeverity, setBroadcastSeverity] = useState("CRITICAL");
+  const [broadcastZone, setBroadcastZone] = useState("");
+  const [isSendingBroadcast, setIsSendingBroadcast] = useState(false);
+  const [broadcastNotice, setBroadcastNotice] = useState<string | null>(null);
 
   // AI & Override state
   const [overrideCategory, setOverrideCategory] = useState("");
@@ -164,6 +191,11 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
     if (categoryFilter !== "all" && inc.category !== categoryFilter) return false;
     if (severityFilter !== "all" && inc.severity !== severityFilter) return false;
     if (statusFilter !== "all" && inc.status !== statusFilter) return false;
+    if (zoneFilter !== "all") {
+      const locLower = `${inc.location_text || ""} ${inc.title}`.toLowerCase();
+      const keywords = ZONE_KEYWORDS[zoneFilter] || [];
+      if (!keywords.some((kw) => locLower.includes(kw))) return false;
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchTitle = inc.title.toLowerCase().includes(q);
@@ -280,6 +312,36 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
       alert(`Override failed: ${err.message}`);
     } finally {
       setIsSubmittingOverride(false);
+    }
+  };
+
+  // Trigger Broadcast Emergency Alert (T-056)
+  const handleSendBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!broadcastTitle.trim() || !broadcastMessage.trim()) return;
+
+    setIsSendingBroadcast(true);
+    setBroadcastNotice(null);
+    const payload = {
+      title: broadcastTitle.trim(),
+      message: broadcastMessage.trim(),
+      severity: broadcastSeverity,
+      target_zone: broadcastZone.trim() || null,
+    };
+
+    try {
+      const res = await api.broadcastAlert(payload);
+      setBroadcastNotice(`Alert broadcasted live to ${res.recipients_count} connected client(s).`);
+    } catch {
+      // Demo fallback when backend or authority session token is offline
+      onLocalBroadcast?.(payload);
+      setBroadcastNotice("Broadcast displayed in local simulation mode.");
+    } finally {
+      setIsSendingBroadcast(false);
+      setBroadcastTitle("");
+      setBroadcastMessage("");
+      setBroadcastZone("");
+      setShowBroadcastForm(false);
     }
   };
 
@@ -461,6 +523,20 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
             <option value="resolved">Resolved</option>
           </select>
 
+          <select
+            className="input-field"
+            style={{ width: "auto", padding: "8px 12px", fontSize: "0.85rem" }}
+            value={zoneFilter}
+            onChange={(e) => setZoneFilter(e.target.value)}
+          >
+            <option value="all">All Zones</option>
+            <option value="north">North / Yamuna</option>
+            <option value="central">Central / AIIMS</option>
+            <option value="west">West / Mayapuri</option>
+            <option value="east">East / Noida</option>
+            <option value="south">South / Gurugram</option>
+          </select>
+
           <button
             type="button"
             onClick={onRefresh}
@@ -471,8 +547,100 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
             <RefreshCw size={15} />
             Refresh
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowBroadcastForm((v) => !v)}
+            className="btn-primary"
+            style={{
+              padding: "8px 12px",
+              fontSize: "0.85rem",
+              background: "linear-gradient(135deg, #e11d48 0%, #f97316 100%)",
+              border: "none",
+            }}
+            title="Broadcast Public Emergency Alert (T-056)"
+          >
+            <Megaphone size={15} />
+            Broadcast Alert
+          </button>
         </div>
       </div>
+
+      {broadcastNotice && (
+        <div style={{ padding: "10px 14px", background: "rgba(16, 185, 129, 0.16)", border: "1px solid rgba(16, 185, 129, 0.35)", borderRadius: "8px", color: "#6ee7b7", fontSize: "0.82rem" }}>
+          {broadcastNotice}
+        </div>
+      )}
+
+      {showBroadcastForm && (
+        <form
+          onSubmit={handleSendBroadcast}
+          className="glass-panel"
+          style={{
+            padding: "16px 20px",
+            border: "1px solid rgba(244, 63, 94, 0.4)",
+            background: "rgba(244, 63, 94, 0.08)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "#fff", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Megaphone size={16} color="#fb7185" /> Emergency Public Broadcast (Live WebSocket Push)
+            </span>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "10px" }}>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="Alert headline (e.g., Yamuna Evacuation Advisory)"
+              value={broadcastTitle}
+              onChange={(e) => setBroadcastTitle(e.target.value)}
+              required
+              style={{ fontSize: "0.85rem" }}
+            />
+            <input
+              type="text"
+              className="input-field"
+              placeholder="Zone (e.g., Yamuna Bank)"
+              value={broadcastZone}
+              onChange={(e) => setBroadcastZone(e.target.value)}
+              style={{ fontSize: "0.85rem" }}
+            />
+            <select
+              className="input-field"
+              value={broadcastSeverity}
+              onChange={(e) => setBroadcastSeverity(e.target.value)}
+              style={{ fontSize: "0.85rem" }}
+            >
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+            </select>
+          </div>
+
+          <textarea
+            className="input-field"
+            rows={2}
+            placeholder="Instructions for citizens & field responders..."
+            value={broadcastMessage}
+            onChange={(e) => setBroadcastMessage(e.target.value)}
+            required
+            style={{ fontSize: "0.85rem" }}
+          />
+
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button type="submit" disabled={isSendingBroadcast} className="btn-primary" style={{ fontSize: "0.82rem", padding: "8px 14px" }}>
+              <Send size={14} /> {isSendingBroadcast ? "Sending..." : "Send Broadcast Now"}
+            </button>
+            <button type="button" onClick={() => setShowBroadcastForm(false)} className="btn-secondary" style={{ fontSize: "0.82rem", padding: "8px 14px" }}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* 3. Main Split View: Feed on Left, Detailed Inspection on Right */}
       <div
