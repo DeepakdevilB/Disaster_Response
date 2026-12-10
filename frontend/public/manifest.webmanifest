@@ -1,0 +1,16 @@
+{
+  "name": "DisasterFlow Field Rescue & Command",
+  "short_name": "DisasterFlow",
+  "description": "AI-assisted emergency triage and rescue responder terminal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

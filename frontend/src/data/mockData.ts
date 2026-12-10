@@ -1,4 +1,4 @@
-import type { IncidentSummary, AIPrediction, ResourceItem } from "../api/client";
+import type { IncidentSummary, AIPrediction, ResourceItem, AssignmentItem } from "../api/client";
 
 export const MOCK_INCIDENTS: IncidentSummary[] = [
   {
@@ -235,5 +235,32 @@ export const MOCK_RESOURCES: ResourceItem[] = [
     longitude: 77.2120,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+  },
+];
+
+export const MOCK_ASSIGNMENTS: AssignmentItem[] = [
+  {
+    id: "assign-01",
+    incident_id: "inc-103-trauma",
+    resource_id: "res-02",
+    status: "approved",
+    recommended_cost: 0.58,
+    approved_by: "auth-cmd-01",
+    assigned_at: new Date(Date.now() - 8 * 60000).toISOString(),
+    completed_at: null,
+    created_at: new Date(Date.now() - 10 * 60000).toISOString(),
+    notes: "Proceed via AIIMS service lane; police clearing flyover bottleneck.",
+  },
+  {
+    id: "assign-02",
+    incident_id: "inc-102-fire",
+    resource_id: "res-03",
+    status: "in_progress",
+    recommended_cost: 0.69,
+    approved_by: "auth-cmd-01",
+    assigned_at: new Date(Date.now() - 18 * 60000).toISOString(),
+    completed_at: null,
+    created_at: new Date(Date.now() - 20 * 60000).toISOString(),
+    notes: "Foam line active on West Wing; toxic smoke blowing northeast.",
   },
 ];

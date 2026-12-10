@@ -127,10 +127,13 @@ export interface AssignmentItem {
   id: string;
   incident_id: string;
   resource_id: string;
-  status: string;
-  priority: number;
-  assigned_at: string;
-  notes: string | null;
+  status: "recommended" | "approved" | "accepted" | "in_progress" | "completed" | "cancelled" | string;
+  recommended_cost?: number | string | null;
+  approved_by?: string | null;
+  assigned_at: string | null;
+  completed_at?: string | null;
+  created_at?: string;
+  notes?: string | null;
   incident_title?: string;
   resource_name?: string;
 }
@@ -305,13 +308,13 @@ export const api = {
   },
 
   async getMyAssignments(): Promise<AssignmentItem[]> {
-    return request<AssignmentItem[]>("/allocations/assignments/mine");
+    return request<AssignmentItem[]>("/assignments/mine");
   },
 
-  async updateAssignmentStatus(assignmentId: string, status: string) {
-    return request<{ message: string; assignment_id: string; status: string }>(`/allocations/assignments/${assignmentId}/status`, {
+  async updateAssignmentStatus(assignmentId: string, status: string, notes?: string) {
+    return request<AssignmentItem>(`/assignments/${assignmentId}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, notes: notes || null }),
     });
   },
 

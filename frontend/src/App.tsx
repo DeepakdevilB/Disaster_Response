@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Brain,
   LayoutDashboard,
+  Navigation,
   Radio,
   RefreshCw,
   Send,
@@ -18,11 +19,12 @@ import { AuthorityDashboard } from "./components/AuthorityDashboard";
 import { CitizenPortal } from "./components/CitizenPortal";
 import { EmergencyMap } from "./components/EmergencyMap";
 import { ModelDiagnostics } from "./components/ModelDiagnostics";
+import { RescuePortal } from "./components/RescuePortal";
 import { ResourcePanel } from "./components/ResourcePanel";
 import { MOCK_INCIDENTS, MOCK_RESOURCES } from "./data/mockData";
 import "./App.css";
 
-type ActiveTab = "command" | "citizen" | "resources" | "ai_diagnostics";
+type ActiveTab = "command" | "citizen" | "resources" | "rescue" | "ai_diagnostics";
 type UserRole = "citizen" | "authority" | "rescue" | "admin";
 
 export const App: React.FC = () => {
@@ -370,6 +372,29 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setActiveTab("rescue")}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "8px 16px",
+                borderRadius: "8px",
+                fontSize: "0.85rem",
+                fontWeight: 600,
+                border: "none",
+                cursor: "pointer",
+                background: activeTab === "rescue" ? "rgba(16, 185, 129, 0.2)" : "transparent",
+                color: activeTab === "rescue" ? "#fff" : "var(--text-secondary)",
+                boxShadow: activeTab === "rescue" ? "0 0 10px rgba(16, 185, 129, 0.2)" : "none",
+                transition: "all 0.2s ease",
+              }}
+            >
+              <Navigation size={16} color={activeTab === "rescue" ? "#34d399" : "currentColor"} />
+              Field Rescue
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("ai_diagnostics")}
               style={{
                 display: "flex",
@@ -565,6 +590,14 @@ export const App: React.FC = () => {
               setMapZoom(15);
               setActiveTab("command");
             }}
+          />
+        )}
+
+        {activeTab === "rescue" && (
+          <RescuePortal
+            incidents={incidents}
+            resources={resources}
+            onRefresh={loadData}
           />
         )}
 
