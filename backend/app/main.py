@@ -23,6 +23,7 @@ from app.api.media import router as media_router
 from app.api.predictions import router as predictions_router
 from app.api.resources import router as resources_router
 from app.api.users import router as users_router
+from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1_router.include_router(predictions_router)
     api_v1_router.include_router(resources_router)
     api_v1_router.include_router(allocations_router)
+    api_v1_router.include_router(ws_router)
     app.include_router(api_v1_router)
 
     # Inject the settings instance so Depends(get_settings) returns *this* settings,

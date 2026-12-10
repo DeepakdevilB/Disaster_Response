@@ -21,6 +21,7 @@ from app.modules.assignments.models import ACTIVE_ASSIGNMENT_STATUSES, Assignmen
 from app.modules.audit.service import record_audit_log
 from app.modules.incidents.models import ACTIVE_INCIDENT_STATUSES, Incident, IncidentStatus
 from app.modules.incidents.service import extract_coordinates
+from app.modules.realtime import broadcast_event
 from app.modules.resources.allocator import resource_allocator
 from app.modules.resources.models import Resource, ResourceStatus
 from app.modules.users.models import User
@@ -164,7 +165,7 @@ def generate_recommendations(
     response_model=AssignmentDetailResponse,
     summary="Approve recommended resource allocation (Human-in-the-loop, Authority only)",
 )
-def approve_allocation(
+async def approve_allocation(
     assignment_id: uuid.UUID,
     current_user: User = Depends(require_authority),
     db: Session = Depends(get_db),
@@ -208,6 +209,18 @@ def approve_allocation(
 
     db.commit()
     db.refresh(assignment)
+
+    await broadcast_event(
+        "allocation:approved",
+        {
+            "assignment_id": str(assignment.id),
+            "incident_id": str(assignment.incident_id),
+            "resource_id": str(assignment.resource_id),
+            "resource_name": resource.name if resource else "Resource",
+            "incident_title": incident.title if incident else "Incident",
+        },
+    )
+
     return AssignmentDetailResponse.model_validate(assignment)
 
 

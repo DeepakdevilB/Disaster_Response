@@ -14,6 +14,7 @@ from app.api.deps import get_db
 from app.core.rbac import require_roles
 from app.modules.audit.service import record_audit_log
 from app.modules.incidents.service import extract_coordinates
+from app.modules.realtime import broadcast_event
 from app.modules.resources.models import Resource, ResourceStatus, ResourceType
 from app.modules.resources.schemas import ResourceCreate, ResourceResponse, ResourceUpdate
 from app.modules.users.models import User, UserRole
@@ -135,7 +136,7 @@ def get_resource(
     response_model=ResourceResponse,
     summary="Update resource status, location, or capacity",
 )
-def update_resource(
+async def update_resource(
     resource_id: uuid.UUID,
     payload: ResourceUpdate,
     db: Annotated[Session, Depends(get_db)],
@@ -191,4 +192,19 @@ def update_resource(
         payload=changes,
     )
 
-    return _to_resource_response(resource)
+    resp = _to_resource_response(resource)
+    await broadcast_event(
+        "resource:updated",
+        {
+            "id": str(resp.id),
+            "name": resp.name,
+            "type": resp.type,
+            "status": resp.status,
+            "capacity": resp.capacity,
+            "latitude": resp.latitude,
+            "longitude": resp.longitude,
+            "updated_at": resp.updated_at.isoformat() if resp.updated_at else None,
+        },
+    )
+
+    return resp

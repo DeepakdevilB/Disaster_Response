@@ -314,4 +314,17 @@ export const api = {
       body: JSON.stringify({ status }),
     });
   },
+
+  // Real-time Broadcast Alerts (T-056)
+  async broadcastAlert(payload: {
+    title: string;
+    message: string;
+    severity?: string;
+    target_zone?: string | null;
+  }) {
+    return request<{ status: string; recipients_count: number; alert: Record<string, any> }>("/events/broadcast", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
 };

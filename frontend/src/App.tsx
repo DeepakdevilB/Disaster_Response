@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   Brain,
   LayoutDashboard,
   Radio,
@@ -7,9 +8,12 @@ import {
   Send,
   Shield,
   Truck,
+  Wifi,
+  X,
 } from "lucide-react";
 import type { IncidentSummary, ResourceItem } from "./api/client";
 import { api } from "./api/client";
+import { RealtimeClient, type RealtimeStatus } from "./api/websocket";
 import { AuthorityDashboard } from "./components/AuthorityDashboard";
 import { CitizenPortal } from "./components/CitizenPortal";
 import { EmergencyMap } from "./components/EmergencyMap";
@@ -35,6 +39,14 @@ export const App: React.FC = () => {
   const [mapZoom, setMapZoom] = useState<number>(12);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [backendStatus, setBackendStatus] = useState<"connected" | "demo_mock">("demo_mock");
+  const [wsStatus, setWsStatus] = useState<RealtimeStatus>("disconnected");
+  const [liveAlert, setLiveAlert] = useState<{
+    title: string;
+    message: string;
+    severity: string;
+    target_zone?: string | null;
+  } | null>(null);
+  const [realtimeNotice, setRealtimeNotice] = useState<string | null>(null);
 
   // Fetch live incidents from API if backend is active
   const loadData = async () => {
@@ -85,6 +97,92 @@ export const App: React.FC = () => {
     return () => {
       isMounted = false;
     };
+  }, []);
+
+  // Live WebSocket telemetry listener (T-049)
+  useEffect(() => {
+    const client = new RealtimeClient(
+      (ev) => {
+        if (ev.event === "alert:broadcast") {
+          setLiveAlert({
+            title: String(ev.data.title || "Emergency Broadcast"),
+            message: String(ev.data.message || ""),
+            severity: String(ev.data.severity || "HIGH"),
+            target_zone: ev.data.target_zone || null,
+          });
+          return;
+        }
+
+        if (ev.event === "incident:updated" && ev.data.id) {
+          setIncidents((prev) =>
+            prev.map((item) =>
+              item.id === ev.data.id
+                ? {
+                    ...item,
+                    status: ev.data.status || item.status,
+                    category: ev.data.category || item.category,
+                    severity: ev.data.severity || item.severity,
+                    priority_score: ev.data.priority_score ?? item.priority_score,
+                    updated_at: ev.data.updated_at || item.updated_at,
+                  }
+                : item
+            )
+          );
+          setSelectedIncident((prev) =>
+            prev && prev.id === ev.data.id
+              ? {
+                  ...prev,
+                  status: ev.data.status || prev.status,
+                  category: ev.data.category || prev.category,
+                  severity: ev.data.severity || prev.severity,
+                  priority_score: ev.data.priority_score ?? prev.priority_score,
+                  updated_at: ev.data.updated_at || prev.updated_at,
+                }
+              : prev
+          );
+          setRealtimeNotice(`Incident updated live (${ev.data.status || "changed"})`);
+          return;
+        }
+
+        if (ev.event === "resource:updated" && ev.data.id) {
+          setResources((prev) =>
+            prev.map((item) =>
+              item.id === ev.data.id
+                ? {
+                    ...item,
+                    name: ev.data.name || item.name,
+                    type: ev.data.type || item.type,
+                    status: ev.data.status || item.status,
+                    capacity: ev.data.capacity ?? item.capacity,
+                    latitude: ev.data.latitude ?? item.latitude,
+                    longitude: ev.data.longitude ?? item.longitude,
+                    updated_at: ev.data.updated_at || item.updated_at,
+                  }
+                : item
+            )
+          );
+          setRealtimeNotice(`Fleet unit "${ev.data.name || "Resource"}" -> ${ev.data.status}`);
+          return;
+        }
+
+        if (ev.event === "incident:report_submitted" || ev.event === "allocation:approved") {
+          setRealtimeNotice(
+            ev.event === "allocation:approved"
+              ? `Dispatched ${ev.data.resource_name || "unit"} to ${ev.data.incident_title || "incident"}`
+              : "New citizen distress report received live"
+          );
+          api.getIncidents().then((live) => {
+            if (live && live.length > 0) setIncidents(live);
+          }).catch(() => {});
+          api.getResources().then((live) => {
+            if (live && live.length > 0) setResources(live);
+          }).catch(() => {});
+        }
+      },
+      (status) => setWsStatus(status)
+    );
+    client.connect();
+    return () => client.close();
   }, []);
 
   // When an incident is selected, center map on it
@@ -340,9 +438,82 @@ export const App: React.FC = () => {
             >
               <RefreshCw size={14} className={isRefreshing ? "spin-animation" : ""} />
             </button>
+
+            <span
+              title="WebSocket Live Stream Status"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "5px",
+                fontSize: "0.72rem",
+                fontWeight: 600,
+                padding: "5px 10px",
+                borderRadius: "8px",
+                background: wsStatus === "connected" ? "rgba(16, 185, 129, 0.15)" : "rgba(100, 116, 139, 0.15)",
+                color: wsStatus === "connected" ? "#6ee7b7" : "var(--text-muted)",
+                border: `1px solid ${wsStatus === "connected" ? "rgba(16, 185, 129, 0.3)" : "var(--border-subtle)"}`,
+              }}
+            >
+              <Wifi size={13} />
+              {wsStatus === "connected" ? "Live WS" : "WS Standby"}
+            </span>
           </div>
         </div>
       </header>
+
+      {/* Real-time Broadcast & Telemetry Banners */}
+      {(liveAlert || realtimeNotice) && (
+        <div style={{ maxWidth: "1440px", margin: "12px auto 0 auto", padding: "0 24px", display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
+          {liveAlert && (
+            <div
+              style={{
+                padding: "12px 16px",
+                borderRadius: "10px",
+                background: "rgba(244, 63, 94, 0.18)",
+                border: "1px solid rgba(244, 63, 94, 0.45)",
+                color: "#fecdd3",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <AlertTriangle size={18} color="#fb7185" />
+                <div>
+                  <strong style={{ color: "#fff" }}>[{liveAlert.severity}] {liveAlert.title}</strong>
+                  {liveAlert.target_zone && <span style={{ marginLeft: "8px", fontSize: "0.78rem", color: "#fda4af" }}>({liveAlert.target_zone})</span>}
+                  <div style={{ fontSize: "0.85rem" }}>{liveAlert.message}</div>
+                </div>
+              </div>
+              <button type="button" onClick={() => setLiveAlert(null)} style={{ background: "transparent", border: "none", color: "#fecdd3", cursor: "pointer" }} title="Dismiss">
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {realtimeNotice && (
+            <div
+              style={{
+                padding: "8px 14px",
+                borderRadius: "8px",
+                background: "rgba(56, 189, 248, 0.12)",
+                border: "1px solid rgba(56, 189, 248, 0.3)",
+                color: "#bae6fd",
+                fontSize: "0.82rem",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <span>Live update: {realtimeNotice}</span>
+              <button type="button" onClick={() => setRealtimeNotice(null)} style={{ background: "transparent", border: "none", color: "#bae6fd", cursor: "pointer" }} title="Dismiss">
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Tab Content */}
       <main className="main-content">

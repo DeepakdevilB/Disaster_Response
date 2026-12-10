@@ -35,6 +35,7 @@ from app.modules.incidents.service import (
     submit_report,
     update_incident_status,
 )
+from app.modules.realtime import broadcast_event
 from app.modules.users.models import User, UserRole
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
@@ -83,7 +84,7 @@ def _to_report_response(report) -> IncidentReportResponse:
     status_code=status.HTTP_202_ACCEPTED,
     summary="Submit an emergency incident report (HTTP 202 Accepted)",
 )
-def create_report(
+async def create_report(
     data: CreateReportRequest,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(require_citizen),
@@ -95,6 +96,15 @@ def create_report(
         data=data,
         header_idempotency_key=idempotency_key,
     )
+    if is_new:
+        await broadcast_event(
+            "incident:report_submitted",
+            {
+                "report_id": str(report.id),
+                "incident_id": str(report.incident_id) if report.incident_id else None,
+                "location_text": report.location_text,
+            },
+        )
     message = (
         "Report submitted and queued for AI classification"
         if is_new
@@ -261,7 +271,7 @@ def get_incident(
     response_model=IncidentDetailResponse,
     summary="Update incident status (Authority/Admin only)",
 )
-def update_status(
+async def update_status(
     incident_id: uuid.UUID,
     data: UpdateIncidentStatusRequest,
     current_authority: User = Depends(require_authority),
@@ -279,6 +289,22 @@ def update_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     lat, lon = extract_coordinates(incident.location)
+
+    priority_val = float(incident.priority_score) if incident.priority_score is not None else None
+    await broadcast_event(
+        "incident:updated",
+        {
+            "id": str(incident.id),
+            "title": incident.title,
+            "status": incident.status.value if incident.status else None,
+            "category": incident.category.value if incident.category else None,
+            "severity": incident.severity.value if incident.severity else None,
+            "priority_score": priority_val,
+            "location_lat": lat,
+            "location_lon": lon,
+            "updated_at": incident.updated_at.isoformat() if incident.updated_at else None,
+        },
+    )
     return IncidentDetailResponse(
         id=incident.id,
         title=incident.title,

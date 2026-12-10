@@ -26,6 +26,8 @@ Once healthy, visit:
 | Service             | URL                                      |
 | ------------------- | ---------------------------------------- |
 | **API docs**        | http://localhost:8000/docs               |
+| **WebSocket feed**  | ws://localhost:8000/api/v1/ws            |
+| **SSE telemetry**   | http://localhost:8000/api/v1/events/stream |
 | **Liveness**        | http://localhost:8000/health              |
 | **Readiness**       | http://localhost:8000/health/ready        |
 | RabbitMQ management | http://localhost:15672 (disaster/change-me-rabbitmq) |
