@@ -25,13 +25,26 @@ Once healthy, visit:
 
 | Service             | URL                                      |
 | ------------------- | ---------------------------------------- |
+| **Web UI (Nginx)**  | http://localhost:8080                    |
 | **API docs**        | http://localhost:8000/docs               |
+| **Prometheus**      | http://localhost:9090                    |
+| **Metrics**         | http://localhost:8000/metrics            |
 | **WebSocket feed**  | ws://localhost:8000/api/v1/ws            |
 | **SSE telemetry**   | http://localhost:8000/api/v1/events/stream |
 | **Liveness**        | http://localhost:8000/health              |
 | **Readiness**       | http://localhost:8000/health/ready        |
 | RabbitMQ management | http://localhost:15672 (disaster/change-me-rabbitmq) |
 | MinIO console       | http://localhost:9001 (disaster-minio/change-me-minio) |
+
+### Run Locally Without Docker (SQLite Dev Mode)
+
+```bash
+# Terminal 1 — seeded SQLite FastAPI + WebSocket backend
+backend\.venv\Scripts\python.exe backend\scripts\run_local_sqlite.py
+
+# Terminal 2 — React frontend
+cd frontend && npm run dev
+```
 
 ### Run the test suite
 

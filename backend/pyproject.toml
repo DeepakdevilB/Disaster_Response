@@ -23,6 +23,14 @@ dependencies = [
     "pyjwt>=2.8.0,<3.0",
     "bcrypt>=4.0.0,<6.0",
     "email-validator>=2.0.0,<3.0",
+    "python-multipart>=0.0.12,<1.0",
+    "pgvector>=0.3.0,<1.0",
+    "numpy>=1.26,<3.0",
+    "scipy>=1.13,<2.0",
+    "scikit-learn>=1.5,<2.0",
+    "pillow>=10.0,<13.0",
+    "torch>=2.2,<3.0",
+    "torchvision>=0.17,<1.0",
 ]
 
 [project.optional-dependencies]
