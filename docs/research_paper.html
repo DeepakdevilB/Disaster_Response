@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DisasterFlow AI - Research Paper</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 20mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: 11pt;
+      line-height: 1.5;
+      color: #111827;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 24px 12px;
+    }
+
+    .toolbar {
+      max-width: 800px;
+      margin: 0 auto 16px auto;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      color: #374151;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .print-btn {
+      background: #1d4ed8;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .print-btn:hover {
+      background: #1e40af;
+    }
+
+    .paper {
+      max-width: 800px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px 48px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 17.5pt;
+      line-height: 1.25;
+      margin: 0 0 10px 0;
+      font-weight: 700;
+      color: #000000;
+    }
+
+    .authors {
+      font-size: 10.5pt;
+      margin: 4px 0;
+    }
+
+    .affiliation {
+      font-size: 9.5pt;
+      color: #4b5563;
+      font-style: italic;
+      margin: 2px 0;
+    }
+
+    .abstract-box {
+      background: #f9fafb;
+      border-left: 3px solid #1f2937;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      font-size: 10pt;
+    }
+
+    .abstract-box p {
+      margin: 0 0 6px 0;
+      text-align: justify;
+    }
+
+    .keywords {
+      font-size: 9.5pt;
+      margin: 0 !important;
+      color: #374151;
+    }
+
+    h2 {
+      font-size: 12.5pt;
+      margin: 18px 0 8px 0;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 3px;
+      color: #000000;
+      break-after: avoid;
+    }
+
+    h3 {
+      font-size: 11pt;
+      margin: 12px 0 4px 0;
+      color: #111827;
+      break-after: avoid;
+    }
+
+    p {
+      margin: 0 0 10px 0;
+      text-align: justify;
+    }
+
+    ul, ol {
+      margin: 4px 0 12px 0;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 4px;
+      text-align: justify;
+    }
+
+    .formula {
+      text-align: center;
+      font-family: "Cambria Math", "Times New Roman", serif;
+      background: #f9fafb;
+      padding: 8px 12px;
+      margin: 10px 0;
+      border: 1px solid #e5e7eb;
+      font-size: 10.5pt;
+      break-inside: avoid;
+    }
+
+    figure {
+      margin: 14px 0;
+      text-align: center;
+      break-inside: avoid;
+    }
+
+    figcaption {
+      font-size: 9.5pt;
+      color: #4b5563;
+      margin-top: 6px;
+      font-style: italic;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 9.8pt;
+      break-inside: avoid;
+    }
+
+    th, td {
+      border: 1px solid #d1d5db;
+      padding: 6px 9px;
+      text-align: left;
+    }
+
+    th {
+      background: #f3f4f6;
+      font-weight: 700;
+    }
+
+    .num {
+      text-align: center;
+    }
+
+    .references {
+      font-size: 9.5pt;
+      line-height: 1.45;
+    }
+
+    .references li {
+      margin-bottom: 4px;
+    }
+
+    .placeholder {
+      background: #fef3c7;
+      padding: 0 3px;
+      border-radius: 2px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+
+      .toolbar {
+        display: none;
+      }
+
+      .paper {
+        max-width: none;
+        padding: 0;
+        box-shadow: none;
+      }
+
+      .placeholder {
+        background: transparent;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <strong>Ready for PDF:</strong> Fill in the yellow placeholders in this HTML file, then click Print and choose <em>"Save as PDF"</em>.
+    </div>
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <article class="paper">
+    <header>
+      <h1>DisasterFlow AI: An Open-Source Platform for Emergency Triage, Report Deduplication, and Resource Allocation</h1>
+      <div class="authors">
+        <span class="placeholder">[Deepak Sharma</span>,
+        <span class="placeholder">Shubham Bisht</span>,
+        <span class="placeholder">Deepak Singh]</span>
+      </div>
+      <div class="affiliation">
+        Department of <span class="placeholder">Computer Science &amp; Engineering</span>, <span class="placeholder">Graphic Era Hill University</span>
+      </div>
+      <div class="affiliation">
+        Project Guide: <span class="placeholder">Ms Amrita Tiwari</span>
+      </div>
+    </header>
+
+    <section class="abstract-box">
+      <p>
+        <strong>Abstract:</strong> During disasters like urban floods, fires, or major road accidents, emergency control rooms get flooded with hundreds of distress calls at the same time. Dispatchers struggle with duplicate reports of the same incident, unclear priority rankings, and manual matching of vehicles to emergencies. Paid cloud APIs for maps and large language models are also too expensive for many local civic bodies. In this paper, we present <strong>DisasterFlow AI</strong>, an open-source emergency coordination platform built with a zero-rupee software budget. Our system separates fast report intake from background AI processing, classifies English and Hinglish distress messages, groups duplicate reports using text similarity and GPS distance, ranks incidents with a clear 6-factor score, and recommends rescue unit assignments using the Hungarian algorithm. On an 80-report test split (from a 400-sample synthetic crisis dataset), our category model achieved 93.75% accuracy and our severity model achieved 98.75% accuracy with 100% recall on critical emergencies.
+      </p>
+      <p class="keywords">
+        <strong>Keywords:</strong> Disaster Management, Emergency Triage, Duplicate Detection, Priority Scoring, Hungarian Algorithm, Open-Source GIS.
+      </p>
+    </section>
+
+    <h2>I. Introduction</h2>
+    <p>
+      When a major flood or fire hits a crowded city, emergency helplines face two problems right away: too many people call at the same moment, and dozens of those callers are reporting the exact same event from nearby streets. Meanwhile, serious incidents in other areas can easily get buried in the queue.
+    </p>
+    <p>
+      In many local control rooms, operators still sort requests by hand and coordinate ambulances or rescue boats over phone calls and radio. Existing commercial platforms often depend on paid mapping or AI APIs, which is hard to afford for small municipal agencies. Also, pure black-box neural models do not explain why one call was ranked higher than another, even though officers need clear reasons before sending out limited rescue vehicles.
+    </p>
+    <p>
+      To address this, we built <strong>DisasterFlow AI</strong> using only free and open-source tools. The platform focuses on four simple goals: (1) accepting citizen reports quickly without waiting for AI inference, (2) merging duplicate reports automatically, (3) giving every incident an explainable priority score from 0 to 100, and (4) recommending optimal vehicle matches while leaving final dispatch approval to human officers.
+    </p>
+
+    <h2>II. System Architecture</h2>
+    <p>
+      Our backend uses a FastAPI server (Python 3.11) connected to PostgreSQL 16 (with PostGIS for map coordinates and pgvector for text embeddings), RabbitMQ, Redis, and MinIO for image/video storage. The command dashboard runs on React, TypeScript, and Leaflet over free OpenStreetMap tiles.
+    </p>
+
+    <figure>
+      <svg width="680" height="125" viewBox="0 0 680 125" xmlns="http://www.w3.org/2000/svg" style="max-width: 100%; height: auto;">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#374151" />
+          </marker>
+        </defs>
+        <rect x="8" y="20" width="118" height="48" rx="5" fill="#f9fafb" stroke="#374151" stroke-width="1.2" />
+        <text x="67" y="41" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#111">Citizen Portal</text>
+        <text x="67" y="56" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#4b5563">Report + GPS</text>
+
+        <rect x="166" y="20" width="132" height="48" rx="5" fill="#f9fafb" stroke="#374151" stroke-width="1.2" />
+        <text x="232" y="41" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#111">FastAPI Gateway</text>
+        <text x="232" y="56" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#4b5563">Save + HTTP 202</text>
+
+        <rect x="338" y="20" width="136" height="48" rx="5" fill="#f9fafb" stroke="#374151" stroke-width="1.2" />
+        <text x="406" y="41" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#111">Queue &amp; Workers</text>
+        <text x="406" y="56" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#4b5563">NLP, Dedup, Priority</text>
+
+        <rect x="514" y="20" width="154" height="48" rx="5" fill="#f9fafb" stroke="#374151" stroke-width="1.2" />
+        <text x="591" y="41" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#111">Command Dashboard</text>
+        <text x="591" y="56" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#4b5563">Map + Human Approval</text>
+
+        <rect x="230" y="88" width="220" height="28" rx="4" fill="#eef2ff" stroke="#4b5563" stroke-width="1" />
+        <text x="340" y="106" font-family="sans-serif" font-size="9.5" text-anchor="middle" fill="#1f2937">PostgreSQL + PostGIS + pgvector &amp; Redis</text>
+
+        <line x1="126" y1="44" x2="164" y2="44" stroke="#374151" stroke-width="1.2" marker-end="url(#arrow)" />
+        <line x1="298" y1="44" x2="336" y2="44" stroke="#374151" stroke-width="1.2" marker-end="url(#arrow)" />
+        <line x1="474" y1="44" x2="512" y2="44" stroke="#374151" stroke-width="1.2" marker-end="url(#arrow)" />
+        <line x1="245" y1="68" x2="275" y2="87" stroke="#6b7280" stroke-width="1" marker-end="url(#arrow)" />
+        <line x1="406" y1="68" x2="385" y2="87" stroke="#6b7280" stroke-width="1" marker-end="url(#arrow)" />
+      </svg>
+      <figcaption>Fig. 1. High-level data flow from citizen report submission to authority dispatch.</figcaption>
+    </figure>
+
+    <p>
+      One important rule in our design is that AI never runs inside the citizen's HTTP request. When a report arrives, the API checks the input, prevents double-clicks with an idempotency key, saves the raw text, pushes a message to RabbitMQ, and responds right away with status <strong>HTTP 202 Accepted</strong>. Background workers then run classification, geocoding, and clustering asynchronously.
+    </p>
+    <p>
+      Security follows a deny-by-default role model with four roles: <em>citizen</em>, <em>authority</em>, <em>rescue</em>, and <em>admin</em>. Every AI prediction stores the model name, version, and confidence score. Authorities can override any AI label by entering a short reason, which gets saved in an audit log.
+    </p>
+
+    <h2>III. How the Intelligent Engine Works</h2>
+
+    <h3>A. English and Hinglish Text Classification</h3>
+    <p>
+      Emergency texts in India often mix English with Romanized Hindi words (such as <em>"paani"</em>, <em>"aag"</em>, <em>"behosh"</em>, or <em>"phanse"</em>). We trained two lightweight scikit-learn pipelines:
+    </p>
+    <ul>
+      <li><strong>Category Classifier:</strong> Uses TF-IDF features with Logistic Regression to tag reports as <em>medical</em>, <em>rescue</em>, <em>infrastructure</em>, <em>fire</em>, <em>flood</em>, or <em>other</em>.</li>
+      <li><strong>Severity Estimator:</strong> Combines TF-IDF text features with extracted victim counts (using <code>log(1 + count)</code>) and urgent keyword flags to predict <em>LOW</em>, <em>MEDIUM</em>, <em>HIGH</em>, or <em>CRITICAL</em>.</li>
+    </ul>
+    <p>
+      For cluster summaries, the system calls a local <strong>Ollama</strong> LLM (<em>llama3</em>) with strict schema validation, and falls back to an automatic keyword-based summary if Ollama is offline.
+    </p>
+
+    <h3>B. Duplicate Detection and Offline Geocoding</h3>
+    <p>
+      To turn landmark names (like <em>"Mayapuri"</em> or <em>"AIIMS"</em>) into coordinates when GPS is missing, our geocoder checks Redis cache and a built-in local gazetteer before calling OpenStreetMap Nominatim (capped at 1 request per second).
+    </p>
+    <p>
+      Report text is turned into 384-dimensional vectors using <code>paraphrase-multilingual-MiniLM-L12-v2</code> (with an offline local hashing fallback when no model weights are cached). Two reports are merged into the same incident if:
+    </p>
+    <div class="formula">
+      Cosine Similarity &ge; 0.75 &nbsp;&nbsp;AND&nbsp;&nbsp; Distance &le; 1.5 km &nbsp;&nbsp;AND&nbsp;&nbsp; Time Gap &le; 2.0 hours
+    </div>
+    <p>
+      If GPS coordinates are missing on a report, the system requires a higher text similarity of at least 0.88 before merging.
+    </p>
+
+    <h3>C. Explainable 6-Factor Priority Formula</h3>
+    <p>
+      Every active incident gets a priority score <em>P</em> between 0 and 100 using a fixed weighted formula:
+    </p>
+    <div class="formula">
+      P = 35&middot;f<sub>sev</sub> + 20&middot;f<sub>people</sub> + 20&middot;f<sub>life</sub> + 10&middot;f<sub>wait</sub> + 10&middot;f<sub>res</sub> + 5&middot;f<sub>loc</sub>
+    </div>
+    <p>
+      Here, <em>f<sub>sev</sub></em> maps severity from 0.25 (LOW) to 1.0 (CRITICAL), <em>f<sub>people</sub></em> scales with victims up to a cap of 10, <em>f<sub>wait</sub></em> grows over 60 minutes so older unattended calls do not get stuck forever, and the remaining factors capture life-threat words, equipment urgency, and sensitive sites (like hospitals or schools). The dashboard shows all six point values so officers know why an incident is ranked at the top.
+    </p>
+
+    <h3>D. Hungarian Resource Allocation</h3>
+    <p>
+      To match <em>M</em> unassigned incidents with <em>N</em> available vehicles (boats, ambulances, rescue teams, fire tenders), we build an <em>M &times; N</em> cost matrix using travel distance (in km) slightly adjusted by priority, plus a type-compatibility penalty (for example, a 10,000 km penalty prevents a boat from being assigned to a fire). We solve the minimum-cost matching using SciPy's <code>linear_sum_assignment</code>. Matches are only advisory: no unit is dispatched until an authority officer approves it.
+    </p>
+
+    <h2>IV. Results and Testing</h2>
+    <p>
+      We tested our NLP models on a 400-sample synthetic bilingual crisis dataset using an 80/20 split (320 training, 80 test reports). The results are shown in Table I.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Task</th>
+          <th class="num">Accuracy</th>
+          <th class="num">Macro-F1</th>
+          <th>Safety Highlight</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Category Classifier (TF-IDF + LogReg)</td>
+          <td>6-Class Type</td>
+          <td class="num">93.75%</td>
+          <td class="num">0.9380</td>
+          <td>1.000 F1 on Flood and Fire</td>
+        </tr>
+        <tr>
+          <td>Severity Classifier (Hybrid + LogReg)</td>
+          <td>4-Tier Urgency</td>
+          <td class="num">98.75%</td>
+          <td class="num">0.9878</td>
+          <td><strong>100% Recall</strong> on CRITICAL (20/20)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      We also ran an end-to-end demo script with four emergencies across Delhi. Two nearby flood reports (0.22 km apart) merged cleanly at 0.883 cosine similarity and 87.33% confidence, leaving three unique incidents. Priority scoring ranked the chemical explosion first (86.5), flood second (79.7), and road pileup third (75.4), and the Hungarian allocator matched each to its closest suitable unit within 0.21 to 0.42 km. Across the core backend modules, 119 unit tests pass and frontend production builds compile with zero errors.
+    </p>
+
+    <h2>V. Limitations and Future Work</h2>
+    <p>
+      Our classifier numbers currently come from a 400-sample synthetic dataset rather than real municipal helpline logs, so testing on real public datasets is still needed. Live WebSocket updates, image damage classification (MobileNetV3), natural-language search filters, and full Docker load and security testing are planned in the upcoming phases before final deployment.
+    </p>
+
+    <h2>VI. Conclusion</h2>
+    <p>
+      DisasterFlow AI shows that a practical disaster triage and dispatch system can be built without paid cloud APIs or black-box scoring. Combining fast asynchronous API intake, local bilingual ML models, spatial-semantic deduplication, a transparent 6-factor priority formula, and human-approved Hungarian matching gives local civic teams a simple and reliable tool for emergency coordination.
+    </p>
+
+    <h2>References</h2>
+    <ol class="references">
+      <li>H. W. Kuhn, "The Hungarian method for the assignment problem," <em>Naval Research Logistics Quarterly</em>, vol. 2, no. 1-2, pp. 83-97, 1955.</li>
+      <li>N. Reimers and I. Gurevych, "Sentence-BERT: Sentence embeddings using Siamese BERT-networks," in <em>Proc. EMNLP-IJCNLP</em>, 2019.</li>
+      <li>F. Pedregosa et al., "Scikit-learn: Machine learning in Python," <em>Journal of Machine Learning Research</em>, vol. 12, pp. 2825-2830, 2011.</li>
+      <li>P. Virtanen et al., "SciPy 1.0: Fundamental algorithms for scientific computing in Python," <em>Nature Methods</em>, vol. 17, pp. 261-272, 2020.</li>
+      <li>S. Ramírez, "FastAPI Framework," https://fastapi.tiangolo.com/, and OpenStreetMap Nominatim, https://nominatim.openstreetmap.org/.</li>
+    </ol>
+  </article>
+</body>
+</html>
